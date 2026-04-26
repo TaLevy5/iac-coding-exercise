@@ -78,6 +78,15 @@ func main() {
 		panic(err)
 	}
 
-	fmt.Println("Risk Paths: ", resultSet[0].Bindings["risk_path"])
+	paths, ok := resultSet[0].Bindings["risk_path"].([]interface{})
+	if !ok {
+		fmt.Println("Failed to parse risk paths")
+		return
+	}
+
+	fmt.Println("Risk Paths:")
+	for _, p := range paths {
+		fmt.Println(p)
+	}
 	fmt.Println("Risk Lines: <TODO>")
 }

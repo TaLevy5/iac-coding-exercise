@@ -84,6 +84,7 @@ func TestAnalyzePolicy(t *testing.T) {
 	rawJSON, paths := evaluatePolicy(t, compiler, "../policies/toy_resource/test_cases.json")
 
 	wantPaths := []string{
+		// resource 0 (Standard_B1s + TrustedLaunch) is the negative case — no risks expected.
 		"resources.1.properties",
 		"resources.1.properties.hardwareProfile.vmSize",
 		"resources.2.properties.hardwareProfile.vmSize",
@@ -100,6 +101,13 @@ func TestAnalyzePolicy(t *testing.T) {
 	for i, p := range paths {
 		assert.Equal(t, wantLines[i], findLineForPath(rawJSON, p), "line for path %q", p)
 	}
+}
+
+// TestNegativeCase verifies that a fully compliant ARM template produces no risk paths.
+func TestNegativeCase(t *testing.T) {
+	compiler := compilePolicy(t)
+	_, paths := evaluatePolicy(t, compiler, "../policies/toy_resource/negative.json")
+	assert.Empty(t, paths, "negative.json should produce no risks")
 }
 
 // compilePolicy loads and compiles the Rego policy for use in tests.

@@ -18,12 +18,10 @@ and their line numbers.
 **Example output:**
 
 ```
-Risk Paths: [
-resources.0.properties
+Risk Paths: [resources.0.properties
 resources.0.properties.hardwareProfile.vmSize
 resources.1.properties.hardwareProfile.vmSize
-resources.1.properties.securityProfile.securityType
-]
+resources.1.properties.securityProfile.securityType]
 Risk Lines: [10 12 50 80]
 ```
 

@@ -81,6 +81,12 @@ func main() {
 		panic(err)
 	}
 
+	if len(resultSet) == 0 {
+		fmt.Println("Risk Paths: []")
+		fmt.Println("Risk Lines: []")
+		return
+	}
+
 	printResults(resourceFileContent, resultSet[0].Bindings["risk_path"])
 }
 
@@ -95,11 +101,7 @@ func printResults(rawJSON []byte, binding any) {
 		lines[i] = findLineForPath(rawJSON, p)
 	}
 
-	fmt.Println("Risk Paths: [")
-	for _, p := range paths {
-		fmt.Println(p)
-	}
-	fmt.Println("]")
+	fmt.Printf("Risk Paths: [%s]\n", strings.Join(paths, "\n"))
 	fmt.Println("Risk Lines:", lines)
 }
 
@@ -147,7 +149,10 @@ func walkToSegments(dec *json.Decoder, raw []byte, segments []string) int {
 	case '{':
 		return seekInObject(dec, raw, head, tail)
 	case '[':
-		idx, _ := strconv.Atoi(head)
+		idx, atoiErr := strconv.Atoi(head)
+		if atoiErr != nil {
+			return 1
+		}
 		return seekInArray(dec, raw, idx, tail)
 	}
 	return lineAt(raw, delimPos)
@@ -163,7 +168,7 @@ func seekInObject(dec *json.Decoder, raw []byte, targetKey string, remaining []s
 		}
 		key, _ := tok.(string)
 		// InputOffset() is right after the closing " of the key string.
-		// len(key)+2 is the byte length of "key" in JSON (quotes included, no escapes in field names).
+		// For the expected ARM-style field names, len(key)+2 gives the byte length of "key" in JSON.
 		keyStart := dec.InputOffset() - int64(len(key)) - 2
 		if key == targetKey {
 			if len(remaining) == 0 {

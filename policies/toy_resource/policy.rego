@@ -30,7 +30,7 @@ analyze[risk_path] {
 	some i, resource in input.resources
 	resource.type == "Microsoft.Compute/virtualMachines"
 	sp := resource.properties.securityProfile
-	not sp.securityType
+	not ("securityType" in object.keys(sp))
 	risk_path := sprintf("resources.%d.properties.securityProfile", [i])
 }
 
@@ -38,8 +38,8 @@ analyze[risk_path] {
 analyze[risk_path] {
 	some i, resource in input.resources
 	resource.type == "Microsoft.Compute/virtualMachines"
-	_ = resource.properties
-	not resource.properties.securityProfile
+	is_object(resource.properties)
+	not ("securityProfile" in object.keys(resource.properties))
 	risk_path := sprintf("resources.%d.properties", [i])
 }
 

@@ -98,7 +98,12 @@ func printResults(rawJSON []byte, binding any) {
 
 	lines := make([]int, len(paths))
 	for i, p := range paths {
-		lines[i] = findLineForPath(rawJSON, p)
+		line, err := findLineForPath(rawJSON, p)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "warning: could not find line for path %q: %v\n", p, err)
+			line = -1
+		}
+		lines[i] = line
 	}
 
 	fmt.Printf("Risk Paths: [%s]\n", strings.Join(paths, "\n"))
@@ -122,7 +127,7 @@ func extractPaths(binding any) []string {
 
 // findLineForPath returns the 1-based line number of the key at the given dot-notated path
 // within raw JSON. Always reports the key's line, even when the value is on a different line.
-func findLineForPath(raw []byte, dotPath string) int {
+func findLineForPath(raw []byte, dotPath string) (int, error) {
 	segments := strings.Split(dotPath, ".")
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	return walkToSegments(dec, raw, segments)
@@ -130,19 +135,19 @@ func findLineForPath(raw []byte, dotPath string) int {
 
 // walkToSegments reads the next JSON container and continues traversal
 // according to the remaining dot-path segments.
-func walkToSegments(dec *json.Decoder, raw []byte, segments []string) int {
+func walkToSegments(dec *json.Decoder, raw []byte, segments []string) (int, error) {
 	tok, err := dec.Token()
 	if err != nil {
-		return 1
+		return 0, fmt.Errorf("reading token: %w", err)
 	}
 	delim, isDelim := tok.(json.Delim)
 	if !isDelim {
-		return 1
+		return 0, fmt.Errorf("expected JSON delimiter, got %T", tok)
 	}
 	// InputOffset points after the delimiter, so subtract 1 to get its position.
 	delimPos := dec.InputOffset() - 1
 	if len(segments) == 0 {
-		return lineAt(raw, delimPos)
+		return lineAt(raw, delimPos), nil
 	}
 	head, tail := segments[0], segments[1:]
 	switch delim {
@@ -151,20 +156,20 @@ func walkToSegments(dec *json.Decoder, raw []byte, segments []string) int {
 	case '[':
 		idx, atoiErr := strconv.Atoi(head)
 		if atoiErr != nil {
-			return 1
+			return 0, fmt.Errorf("invalid array index %q: %w", head, atoiErr)
 		}
 		return seekInArray(dec, raw, idx, tail)
 	}
-	return lineAt(raw, delimPos)
+	return lineAt(raw, delimPos), nil
 }
 
 // seekInObject scans a JSON object for the target key and returns its line number.
 // The key position is derived from InputOffset by subtracting its length (including quotes).
-func seekInObject(dec *json.Decoder, raw []byte, targetKey string, remaining []string) int {
+func seekInObject(dec *json.Decoder, raw []byte, targetKey string, remaining []string) (int, error) {
 	for dec.More() {
 		tok, err := dec.Token()
 		if err != nil {
-			break
+			return 0, fmt.Errorf("reading object key: %w", err)
 		}
 		key, _ := tok.(string)
 		// InputOffset() is right after the closing " of the key string.
@@ -172,25 +177,25 @@ func seekInObject(dec *json.Decoder, raw []byte, targetKey string, remaining []s
 		keyStart := dec.InputOffset() - int64(len(key)) - 2
 		if key == targetKey {
 			if len(remaining) == 0 {
-				return lineAt(raw, keyStart)
+				return lineAt(raw, keyStart), nil
 			}
 			return walkToSegments(dec, raw, remaining)
 		}
 		skipValue(dec)
 	}
-	return 1
+	return 0, fmt.Errorf("key %q not found", targetKey)
 }
 
 // seekInArray scans a JSON array and, upon reaching the target index,
 // continues traversal using the remaining path segments.
-func seekInArray(dec *json.Decoder, raw []byte, targetIdx int, remaining []string) int {
+func seekInArray(dec *json.Decoder, raw []byte, targetIdx int, remaining []string) (int, error) {
 	for i := 0; dec.More(); i++ {
 		if i == targetIdx {
 			return walkToSegments(dec, raw, remaining)
 		}
 		skipValue(dec)
 	}
-	return 1
+	return 0, fmt.Errorf("index %d out of range", targetIdx)
 }
 
 // skipValue consumes one complete JSON value from the decoder.

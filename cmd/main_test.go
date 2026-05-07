@@ -72,7 +72,9 @@ func TestFindLineForPath(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.wantLine, findLineForPath([]byte(tt.json), tt.path))
+			line, err := findLineForPath([]byte(tt.json), tt.path)
+			assert.NoError(t, err)
+			assert.Equal(t, tt.wantLine, line)
 		})
 	}
 }
@@ -99,7 +101,9 @@ func TestAnalyzePolicy(t *testing.T) {
 
 	wantLines := []int{20, 22, 31, 33, 44, 53, 68, 72} // 72 = opening '{' line for resources[6] (Case D)
 	for i, p := range paths {
-		assert.Equal(t, wantLines[i], findLineForPath(rawJSON, p), "line for path %q", p)
+		line, err := findLineForPath(rawJSON, p)
+		assert.NoError(t, err, "findLineForPath for path %q", p)
+		assert.Equal(t, wantLines[i], line, "line for path %q", p)
 	}
 }
 
